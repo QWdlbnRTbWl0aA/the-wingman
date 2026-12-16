@@ -94,6 +94,40 @@ The returned `SavedMedia` identifies the stored file and database row. Parsing i
 ShoppingBot calls `MediaHandlingHelper.pdfParser` for PDFs. That parser prints extracted text,
 so avoid calling it for sensitive documents.
 
+## Samsung Health submissions
+
+Set `SAMMY_HEALTH_SOURCE_JID` in the service environment outside the repository. Use the full
+WhatsApp user JID or LID as delivered by the client. A missing or blank value disables this receiver.
+The sender and direct chat must both match exactly. Groups, outgoing messages, documents and
+messages without an ID or sender are ignored.
+
+**Every incoming image in that direct chat counts as a submission.** Use a dedicated conversation.
+Sammy checks the downloaded format without OCR, analysis or logging health content. Both the
+declared and downloaded sizes must fit the shared limit (2 MiB by default). Health accepts JPEG,
+PNG and WebP subject to the shared allowlist. The receiver replies in the same conversation.
+
+| Outcome | Reply |
+| --- | --- |
+| File and metadata saved | התקבלה תמונה |
+| Download, storage or invalid size metadata failure | שמירה נכשלה |
+| Unsupported format | פורמט אסור |
+| Size limit exceeded | חריגת גודל |
+
+The shared store writes files to `data/media/<sender-user>/` separately from WhatsApp sessions.
+The `downloaded_media` table in `data/sammy.mv.db` records the message ID, UTC receipt time,
+sender, file location, type, size and hash. Stored message IDs are ignored on redelivery.
+Keep the same working directory and database credentials across restarts.
+
+Before using real data, restrict the data directory and backups to the service account, set
+`umask 077` before startup and use encrypted storage. The application does not encrypt image files.
+Set `SAMMY_DB_USER` and `SAMMY_DB_PASSWORD` outside the repository.
+
+**Retention is manual.** Images and metadata remain until removed. Stop Sammy, locate the row
+by message ID, verify the sender and file path, delete that file and remove the matching row.
+Other features share this store, so keep unrelated files and rows intact. Removing the row
+allows a later redelivery to be saved again. Apply deletion to backups separately. Local
+deletion does not affect WhatsApp copies or session credentials.
+
 ## Run locally
 
 You'll need **JDK 25**, internet access, and access to the dedicated WhatsApp account for initial pairing. Run these commands from the repository root.

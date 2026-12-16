@@ -11,6 +11,9 @@ import com.github.auties00.cobalt.wire.linked.message.media.DocumentMessage;
 import com.github.auties00.cobalt.wire.linked.message.media.DocumentMessageBuilder;
 import com.wingman.sammy.MediaProperties;
 import com.wingman.sammy.dto.StoreDtoMedia;
+import com.wingman.sammy.media.MediaHandlingHelper;
+import com.wingman.sammy.media.MediaRepository;
+import com.wingman.sammy.media.MediaService;
 import com.wingman.sammy.utilities.HashHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,11 +38,11 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @JdbcTest
-@Import(ShoppingBotRepository.class)
+@Import(MediaRepository.class)
 public class ShoppingBotMediaIntegrationTest {
 
     @Autowired
-    private ShoppingBotRepository repo;
+    private MediaRepository repo;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -68,10 +71,9 @@ public class ShoppingBotMediaIntegrationTest {
         );
 
         ShoppingBot bot = new ShoppingBot(
-                repo,
+                Mockito.mock(ShoppingBotRepository.class),
                 helper,
-                new HashHandler(),
-                properties
+                new MediaService(repo, new HashHandler(), properties)
         );
 
         Jid sender = Jid.of("972509876543@s.whatsapp.net");
@@ -159,5 +161,6 @@ public class ShoppingBotMediaIntegrationTest {
         }
 
         Mockito.verify(client).downloadMedia(document);
+        Mockito.verify(helper).pdfParser(Mockito.any());
     }
 }

@@ -1,4 +1,4 @@
-package com.wingman.sammy.shoppingbot;
+package com.wingman.sammy.media;
 
 import com.wingman.sammy.dto.SavedMedia;
 import org.apache.tika.exception.TikaException;

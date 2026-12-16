@@ -13,6 +13,9 @@ import com.wingman.sammy.dto.SavedMedia;
 import com.wingman.sammy.dto.StoreDtoMedia;
 import com.wingman.sammy.exceptions.InvalidMediaException;
 import com.wingman.sammy.exceptions.WriteFileException;
+import com.wingman.sammy.media.MediaHandlingHelper;
+import com.wingman.sammy.media.MediaRepository;
+import com.wingman.sammy.media.MediaService;
 import com.wingman.sammy.utilities.HashHandler;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class ShoppingBotMediaTest {
     LinkedWhatsAppClient client = Mockito.mock(LinkedWhatsAppClient.class);
-    ShoppingBotRepository repo = Mockito.mock(ShoppingBotRepository.class);
+    MediaRepository repo = Mockito.mock(MediaRepository.class);
     MediaHandlingHelper helper = Mockito.mock(MediaHandlingHelper.class);
 
     @TempDir
@@ -129,7 +132,7 @@ public class ShoppingBotMediaTest {
                 storageDirectory
         );
         hashHandler = new HashHandler();
-        bot = new ShoppingBot(repo, helper, hashHandler, mediaProperties);
+        bot = new ShoppingBot(Mockito.mock(ShoppingBotRepository.class), helper, new MediaService(repo, hashHandler, mediaProperties));
     }
 
     @Test
@@ -350,7 +353,7 @@ public class ShoppingBotMediaTest {
                 Set.of("application/pdf"),
                 storageDirectory
         );
-        ShoppingBot boundaryBot = new ShoppingBot(repo, helper, hashHandler, properties);
+        ShoppingBot boundaryBot = new ShoppingBot(Mockito.mock(ShoppingBotRepository.class), helper, new MediaService(repo, hashHandler, properties));
 
         DocumentMessage document = new DocumentMessageBuilder()
                 .mediaSize((long) pdf.length)

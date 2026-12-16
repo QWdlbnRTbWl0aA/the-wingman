@@ -7,13 +7,13 @@ import com.wingman.sammy.MediaProperties;
 import com.wingman.sammy.dto.SavedMedia;
 import com.wingman.sammy.dto.StoreDtoMedia;
 import com.wingman.sammy.exceptions.InvalidMediaException;
+import com.wingman.sammy.exceptions.InvalidMediaException.Reason;
 import com.wingman.sammy.exceptions.WriteFileException;
 import com.wingman.sammy.utilities.HashHandler;
 import org.apache.tika.Tika;
 import org.apache.tika.mime.MimeType;
 import org.apache.tika.mime.MimeTypeException;
 import org.apache.tika.mime.MimeTypes;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -41,9 +42,14 @@ public class MediaService {
     }
 
     public SavedMedia saveMedia(LinkedWhatsAppClient client, MediaMessage media, String key, Jid sender) {
+        return saveMedia(client, media, key, sender, mediaProperties.allowedMimeTypes());
+    }
+
+    public SavedMedia saveMedia(LinkedWhatsAppClient client, MediaMessage media, String key, Jid sender,
+                                Set<String> acceptedTypes) {
         basicValidation(media);
         byte[] mediaByte = downloadMedia(client, media);
-        MimeType detectedMedia = verifyMimeType(mediaByte);
+        MimeType detectedMedia = verifyMimeType(mediaByte, acceptedTypes);
         Path path = mediaProperties.storageDirectory().resolve(sender.user());
         String hash = encoder.encode(mediaByte);
         String fileName = storeFile(mediaByte, detectedMedia, path, 3);
@@ -60,7 +66,7 @@ public class MediaService {
                     sender.toString(),
                     hash
             ));
-        } catch (DataAccessException | IllegalStateException e) {
+        } catch (RuntimeException e) {
             try {
                 Files.deleteIfExists(target);
             } catch (IOException cleanupFailure) {
@@ -104,13 +110,14 @@ public class MediaService {
         }
     }
 
-    private MimeType verifyMimeType(byte[] mediaByte) {
+    private MimeType verifyMimeType(byte[] mediaByte, Set<String> acceptedTypes) {
         try {
             MimeType detectedMedia = MimeTypes.getDefaultMimeTypes()
                     .forName(tika.detect(mediaByte));
 
-            if (!mediaProperties.allowedMimeTypes().contains(detectedMedia.getName())) {
-                throw new InvalidMediaException(
+            if (!acceptedTypes.contains(detectedMedia.getName())
+                    || !mediaProperties.allowedMimeTypes().contains(detectedMedia.getName())) {
+                throw new InvalidMediaException(Reason.UNSUPPORTED_FORMAT,
                         "Unsupported media type: " + detectedMedia.getName()
                 );
             }
@@ -124,7 +131,7 @@ public class MediaService {
         try (InputStream input = client.downloadMedia(media)) {
             byte[] bytes = input.readNBytes(mediaProperties.maxSizeBytes() + 1);
             if (bytes.length > mediaProperties.maxSizeBytes()) {
-                throw new InvalidMediaException("File exceeds maximum size");
+                throw new InvalidMediaException(Reason.TOO_LARGE, "File exceeds maximum size");
             }
             return bytes;
         } catch (IOException e) {
@@ -134,10 +141,13 @@ public class MediaService {
 
     private void basicValidation(MediaMessage media) {
         var declaredSize = media.fileLength()
-                .orElseThrow(() -> new InvalidMediaException("File size missing"));
+                .orElseThrow(() -> new InvalidMediaException(Reason.INVALID_SIZE, "File size missing"));
 
-        if (declaredSize > mediaProperties.maxSizeBytes() || declaredSize < 0) {
-            throw new InvalidMediaException("File size outside allowed range");
+        if (declaredSize > mediaProperties.maxSizeBytes()) {
+            throw new InvalidMediaException(Reason.TOO_LARGE, "File exceeds maximum size");
+        }
+        if (declaredSize < 0) {
+            throw new InvalidMediaException(Reason.INVALID_SIZE, "File size outside allowed range");
         }
     }
 }

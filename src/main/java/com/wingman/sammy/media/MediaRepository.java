@@ -24,6 +24,11 @@ public class MediaRepository {
         this.insertMediaStr = sql.getContentAsString(StandardCharsets.UTF_8);
     }
 
+    public boolean hasMessage(String messageId) {
+        return Boolean.TRUE.equals(namedJdbc.getJdbcTemplate().queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM downloaded_media WHERE message_id = ?)", Boolean.class, messageId));
+    }
+
     @Transactional
     public SavedMedia insertMediaData(StoreDtoMedia storeDtoMedia) {
         GeneratedKeyHolder key = new GeneratedKeyHolder();

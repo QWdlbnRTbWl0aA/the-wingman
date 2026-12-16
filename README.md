@@ -81,6 +81,43 @@ That connection is shared infrastructure for Sammy's features. The echo experime
 
 Dependency versions and the pinned Cobalt revision belong in `pom.xml`, which remains the source of truth.
 
+## Samsung Health image inbox
+
+Use a dedicated WhatsApp account. **Every incoming image in the authorized direct chat counts as a submission.**
+Sammy does not inspect the screenshot for health content or perform OCR. It ignores groups, outgoing messages,
+documents, other senders and messages without a sender or message ID.
+
+Set these environment variables outside the repository using a private service configuration.
+
+| Variable | Purpose |
+| --- | --- |
+| `SAMMY_HEALTH_SOURCE_JID` | Full WhatsApp user JID or LID of the one authorized sender. Both sender and direct chat must match exactly. Missing or blank disables ingestion. |
+| `SAMMY_DB_USER`, `SAMMY_DB_PASSWORD` | Credentials for the local H2 database. Keep them stable across restarts. |
+
+Use the same working directory on each launch. Set `umask 077` before startup and restrict the data directory
+to the service account. Files and metadata are sensitive and stored locally without application-level encryption.
+Keep them off shared drives and out of source control. Use encrypted storage and restrict backup access.
+
+The receiver checks the detected format (JPEG, PNG or WebP) and enforces a 2 MiB limit on both declared and
+downloaded size. It replies in the direct chat after processing.
+
+| Result | Reply |
+| --- | --- |
+| File and metadata saved | התקבלה תמונה |
+| Download or storage failed, or size unavailable or invalid | שמירה נכשלה |
+| Unsupported format | פורמט אסור |
+| Size exceeded | חריגת גודל |
+
+Files live under `data/health/images/<sender-user>/` with generated names, separate from Cobalt login sessions.
+The H2 database at `data/health/sammy.mv.db` records the message ID, sender, UTC receipt time, path, filename,
+MIME type, size and SHA-256 digest in `downloaded_media`. Redeliveries of stored IDs are silent.
+The receiver does not log message content or download errors.
+
+**Retention is manual.** Files and rows remain until deleted. To remove a submission, stop Sammy, use the
+message ID to locate the row, verify the file is under the image directory, delete that file and remove the
+matching database row. Apply the same retention policy to backups. Deleting the row also removes the
+redelivery guard. Local deletion leaves WhatsApp copies and login sessions intact.
+
 ## Run locally
 
 You'll need **JDK 25**, internet access, and access to the dedicated WhatsApp account for initial pairing. Run these commands from the repository root.
@@ -88,13 +125,14 @@ You'll need **JDK 25**, internet access, and access to the dedicated WhatsApp ac
 Build and run the current tests:
 
 ```bash
-./mvnw verify
+mvn clean verify
 ```
 
-Start Sammy:
+Start Sammy with the database environment variables configured and a private file creation mask.
 
 ```bash
-./mvnw spring-boot:run
+umask 077
+mvn spring-boot:run
 ```
 
 If the account needs pairing, scan the QR code printed in the terminal using WhatsApp's **Linked devices** flow. When a usable saved session exists, startup can proceed without a new QR code.

@@ -81,14 +81,27 @@ That connection is shared infrastructure for Sammy's features. The echo experime
 
 Dependency versions and the pinned Cobalt revision belong in `pom.xml`, which remains the source of truth.
 
+## Saving incoming media
+
+Features decide which messages to accept. After checking the chat, sender and message ID, inject
+`com.wingman.sammy.media.MediaService` and call `saveMedia(client, media, messageId, sender)`.
+It checks declared and downloaded sizes, detects the MIME type, and applies the `sammy.media`
+allowlist. It writes a UUID-named file under the sender’s directory and uses `MediaRepository`
+to persist metadata and a SHA-256 hash. A duplicate message ID fails the insert and triggers
+cleanup of the newly written file.
+
+The returned `SavedMedia` identifies the stored file and database row. Parsing is optional.
+ShoppingBot calls `MediaHandlingHelper.pdfParser` for PDFs. That parser prints extracted text,
+so avoid calling it for sensitive documents.
+
 ## Run locally
 
 You'll need **JDK 25**, internet access, and access to the dedicated WhatsApp account for initial pairing. Run these commands from the repository root.
 
-Build and run the current tests:
+Run the tests in a Bash subshell to keep the in-memory H2 settings local to the build.
 
 ```bash
-./mvnw verify
+(source ./test-env.sh && mvn clean verify)
 ```
 
 Start Sammy:

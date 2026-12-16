@@ -98,10 +98,10 @@ so avoid calling it for sensitive documents.
 
 You'll need **JDK 25**, internet access, and access to the dedicated WhatsApp account for initial pairing. Run these commands from the repository root.
 
-Build and run the current tests:
+Run the tests in a Bash subshell to keep the in-memory H2 settings local to the build.
 
 ```bash
-./mvnw verify
+(source ./test-env.sh && mvn clean verify)
 ```
 
 Start Sammy:
